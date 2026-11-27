@@ -330,7 +330,10 @@
     /* Login form should not appear — auth gate already redirects unauthenticated users.
        If a password input somehow appears (e.g. session expired mid-session), redirect. */
     var pwInput = document.querySelector('input[type="password"]');
-    if (pwInput) { window.location.replace("/"); return; }
+    if (!pwInput) return;
+    if (mmInjected) return;
+    window.location.replace("/");
+    return;
 
     var form = pwInput.closest('form') || pwInput.parentElement;
     if (!form) return;
