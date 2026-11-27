@@ -881,19 +881,17 @@
   function _cdLoad(did) {
     if (!did) return;
     _cdDeviceId = did;
-    fetch('/api/devices/' + did + '/calls').then(function(r) { return r.json(); }).then(function(rows) {
-      var map = {};
-      rows.forEach(function(c) {
-        var k = c.phoneNumber;
-        if (!map[k]) map[k] = { phoneNumber: c.phoneNumber, contactName: c.contactName || '', count: 0, lastCall: 0 };
-        map[k].count++;
-        var t = Number(c.callAt);
-        if (t > map[k].lastCall) { map[k].lastCall = t; if (c.contactName) map[k].contactName = c.contactName; }
+    fetch('/api/devices/' + did + '/contacts').then(function(r) { return r.json(); }).then(function(rows) {
+      var contacts = rows.map(function(c) {
+        return {
+          phoneNumber: c.phoneNumber || '',
+          contactName: c.displayName || '',
+          email: c.email || ''
+        };
       });
-      var contacts = Object.keys(map).map(function(k) { return map[k]; });
       contacts.sort(function(a, b) {
-        var an = a.contactName.toLowerCase(), bn = b.contactName.toLowerCase();
-        if (an && !bn) return -1; if (!an && bn) return 1;
+        var an = (a.contactName || a.phoneNumber).toLowerCase();
+        var bn = (b.contactName || b.phoneNumber).toLowerCase();
         return an < bn ? -1 : an > bn ? 1 : 0;
       });
       _cdContacts = contacts;
