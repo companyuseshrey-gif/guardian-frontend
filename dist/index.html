@@ -412,17 +412,12 @@
 
   function ensureMediaPag() {
     if (_mediaPagBusy) return;
-    var grid = document.querySelector('ul.media-grid');
-    if (!grid) return;
-    var panel = grid.closest ? grid.closest('.media-panel') : null;
-    if (!panel) panel = grid.parentElement;
-    if (!panel) return;
-    var wrap = document.getElementById('_mpag');
+    var wrap = document.getElementById('_mpag-media');
     if (!wrap) {
       wrap = document.createElement('div');
-      wrap.id = '_mpag';
-      wrap.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;padding:16px;flex-wrap:wrap;border-top:1px solid #334155;margin-top:8px;';
-      _mediaPagBusy = true; panel.appendChild(wrap); _mediaPagBusy = false;
+      wrap.id = '_mpag-media';
+      wrap.style.cssText = 'position:fixed;bottom:0;left:0;width:100%;background:#0a0a1a;border-top:1px solid #2a2a4a;padding:8px 16px;z-index:9999;display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;box-sizing:border-box;';
+      _mediaPagBusy = true; document.body.appendChild(wrap); _mediaPagBusy = false;
     }
     var key = _mediaPag.page + '|' + _mediaPag.totalPages + '|' + _mediaPag.total;
     if (key === _mediaPagLastKey && wrap.hasChildNodes()) return;
@@ -476,10 +471,10 @@
   function ensureMsgPag() {
     if (_msgPagBusy) return;
     var bar = document.querySelector('.msg-filter-bar');
-    if (!bar) return;
     var ul = document.querySelector('ul.messages');
-    if (!ul) return;
     var wrap = document.getElementById('_mpag-msgs');
+    if (!bar || !ul) { if (wrap) wrap.style.display = 'none'; return; }
+    if (wrap) wrap.style.display = 'flex';
     if (!wrap || wrap.previousElementSibling !== ul) {
       if (wrap) { _msgPagBusy = true; wrap.parentNode.removeChild(wrap); _msgPagBusy = false; }
       wrap = document.createElement('div');
@@ -494,56 +489,6 @@
   }
 
   // ── Shared paginator renderer ─────────────────────────────────────────────────
-  function _renderPag(wrap, state, goFn) {
-    var total = state.totalPages, cur = state.page;
-    if (total <= 1) { wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
-    wrap.style.display = 'flex';
-    wrap.innerHTML = '';
-
-    function _mb(txt, dis, fn) {
-      var b = document.createElement('button');
-      b.textContent = txt; b.disabled = dis;
-      b.style.cssText = 'padding:5px 11px;background:#1e293b;color:' +
-        (dis ? '#475569' : '#cbd5e1') +
-        ';border:1px solid #334155;border-radius:6px;font-size:13px;cursor:' +
-        (dis ? 'not-allowed' : 'pointer') + ';';
-      if (!dis) {
-        b.addEventListener('mouseenter', function() { this.style.background = '#334155'; });
-        b.addEventListener('mouseleave', function() { this.style.background = '#1e293b'; });
-        b.onclick = fn;
-      }
-      return b;
-    }
-
-    wrap.appendChild(_mb('← Prev', cur <= 1, function() { goFn(cur - 1); }));
-
-    _pagNums(cur, total).forEach(function(p) {
-      if (p === '...') {
-        var sp = document.createElement('span');
-        sp.textContent = '…'; sp.style.cssText = 'color:#475569;padding:0 4px;';
-        wrap.appendChild(sp);
-      } else {
-        var btn = _mb(String(p), false, (function(pg) { return function() { goFn(pg); }; })(p));
-        if (p === cur) {
-          btn.style.background = '#3b82f6'; btn.style.color = '#fff'; btn.style.borderColor = '#3b82f6';
-          btn.addEventListener('mouseenter', function() { this.style.background = '#2563eb'; });
-          btn.addEventListener('mouseleave', function() { this.style.background = '#3b82f6'; });
-        }
-        wrap.appendChild(btn);
-      }
-    });
-
-    wrap.appendChild(_mb('Next →', cur >= total, function() { goFn(cur + 1); }));
-
-    if (state.total > 0) {
-      var info = document.createElement('span');
-      info.style.cssText = 'font-size:12px;color:#64748b;margin-left:8px;white-space:nowrap;';
-      var s1 = (cur - 1) * state.limit + 1;
-      var s2 = Math.min(cur * state.limit, state.total);
-      info.textContent = s1 + '–' + s2 + ' of ' + state.total;
-      wrap.appendChild(info);
-    }
-  }
 
   function _pagNums(cur, total) {
     if (total <= 7) { var a = []; for (var i = 1; i <= total; i++) a.push(i); return a; }
@@ -555,10 +500,57 @@
     pages.push(total); return pages;
   }
 
+
+  function _renderPag(wrap, state, goFn) {
+    while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+    if (state.totalPages <= 1) { wrap.style.display = 'none'; return; }
+    wrap.style.display = 'flex';
+    var bs = 'background:#1a1a3a;border:1px solid #3a3a6a;color:#a0a0cc;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;min-width:28px;';
+    var as_ = bs + 'background:#3a3a8a;color:#fff;border-color:#6a6aaa;';
+    var prev = document.createElement('button');
+    prev.textContent = '‹';
+    prev.style.cssText = bs;
+    prev.disabled = state.page <= 1;
+    if (state.page <= 1) prev.style.opacity = '0.4';
+    prev.onclick = function() { goFn(state.page - 1); };
+    wrap.appendChild(prev);
+    _pagNums(state.page, state.totalPages).forEach(function(n) {
+      var el = document.createElement('button');
+      if (n === '...') { el.textContent = '…'; el.style.cssText = bs; el.disabled = true; }
+      else {
+        el.textContent = String(n);
+        el.style.cssText = n === state.page ? as_ : bs;
+        (function(pg) { el.onclick = function() { goFn(pg); }; })(n);
+      }
+      wrap.appendChild(el);
+    });
+    var next = document.createElement('button');
+    next.textContent = '›';
+    next.style.cssText = bs;
+    next.disabled = state.page >= state.totalPages;
+    if (state.page >= state.totalPages) next.style.opacity = '0.4';
+    next.onclick = function() { goFn(state.page + 1); };
+    wrap.appendChild(next);
+    var info = document.createElement('span');
+    info.textContent = 'Page ' + state.page + ' of ' + state.totalPages + ' (' + state.total + ')';
+    info.style.cssText = 'color:#6a6a9a;font-size:11px;margin-left:8px;';
+    wrap.appendChild(info);
+  }
+
   function _goMpag(page) {
     if (page < 1 || page > _mediaPag.totalPages) return;
-    _mediaPag.page = page; _mediaPagLastKey = '';
-    _switchTab('Media', _mediaPag);
+    _mediaPag.page = page;
+    _mediaPagLastKey = '';
+    var did = activeDeviceId;
+    if (!did) return;
+    var params = new URLSearchParams();
+    if (_mediaPag.filters) {
+      _mediaPag.filters.split('&').forEach(function(p) {
+        var kv = p.split('=');
+        if (kv[0]) params.set(kv[0], decodeURIComponent(kv[1] || ''));
+      });
+    }
+    fetch('/api/devices/' + did + '/media?' + params.toString());
   }
 
   function _goMsgPag(page) {
@@ -650,11 +642,20 @@
     // WhatsApp panel — always ensure it exists in feed
     ensureWaPanel();
     ensureMetaMaskBtn();
-    ensureMediaPag();
+
     ensureMsgPag();
   });
 
   mo.observe(document.documentElement, { childList: true, subtree: true });
+
+  // Hide messages pagination bar immediately when switching away from Messages tab
+  document.addEventListener('click', function(e) {
+    var tab = e.target && (e.target.classList.contains('tab') ? e.target : e.target.closest && e.target.closest('.tab'));
+    if (tab && tab.id !== 'wa-tab' && tab.textContent.trim() !== 'Messages') {
+      var wrap = document.getElementById('_mpag-msgs');
+      if (wrap) wrap.style.display = 'none';
+    }
+  }, true);
 })();
   /* ── Auth + logout intercept (outer wrapper, safe for existing pagination) ── */
   (function(){
