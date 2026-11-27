@@ -720,7 +720,7 @@
           '<div class="msg-head">' +
           '<span class="app-chip">📱</span>' +
           '<span class="sender">' + (c.contactName || c.phoneNumber) + '</span>' +
-          (c.contactName ? '<span class="group-chip">' + c.phoneNumber + '</span>' : '') +
+          (c.contactName && c.phoneNumber ? '<span class="group-chip">' + c.phoneNumber + '</span>' : '') +
           '</div>' +
           '<div class="msg-text">' + c.count + ' call' + (c.count !== 1 ? 's' : '') +
           ' &nbsp;·&nbsp; Last: ' + _pbFmtTime(c.lastCall) + '</div>';
@@ -863,6 +863,12 @@
       panel.style.display = 'flex';
       var did = activeDeviceId;
       if (did && did !== _pbDeviceId) _pbLoad(did);
+    } else {
+      // Safety net: ensure panel is hidden and native children are restored
+      if (panel.style.display !== 'none') panel.style.display = 'none';
+      Array.prototype.forEach.call(feed.children, function(ch) {
+        if (ch._pbHidden) { ch.style.display = ''; ch._pbHidden = false; }
+      });
     }
   }
 
@@ -918,8 +924,7 @@
         '<span class="sender">' + (c.contactName || c.phoneNumber) + '</span>' +
         (c.contactName ? '<span class="group-chip">' + c.phoneNumber + '</span>' : '') +
         '</div>' +
-        '<div class="msg-text">' + c.count + ' call' + (c.count !== 1 ? 's' : '') +
-        ' &nbsp;·&nbsp; Last: ' + _cdFmtTime(c.lastCall) + '</div>';
+        (c.email ? '<div class="msg-text">' + c.email + '</div>' : c.phoneNumber ? '<div class="msg-text">' + c.phoneNumber + '</div>' : '');
       ul.appendChild(li);
     });
     box.appendChild(ul);
@@ -1085,6 +1090,17 @@
   // Hide messages pagination bar immediately when switching away from Messages tab
   document.addEventListener('click', function(e) {
     var tab = e.target && (e.target.classList.contains('tab') ? e.target : e.target.closest && e.target.closest('.tab'));
+    // Robust fallback: detect clicks inside the tab bar that don't land on a .tab element
+    if (!tab && _pbActive) {
+      var _tabsEl = document.querySelector('.tabs');
+      if (_tabsEl && _tabsEl.contains(e.target)) {
+        var _pbBtn0 = document.getElementById('_pb-tab-btn');
+        var _waBtn0 = document.getElementById('wa-tab');
+        var _onPb = _pbBtn0 && (_pbBtn0 === e.target || _pbBtn0.contains(e.target));
+        var _onWa = _waBtn0 && (_waBtn0 === e.target || _waBtn0.contains(e.target));
+        if (!_onPb && !_onWa) { hidePbPanel(); if (_pbBtn0) _pbBtn0.classList.remove('active'); }
+      }
+    }
     if (tab && tab.id !== 'wa-tab') {
       var isPhonebook = tab.id === '_pb-tab-btn';
       var isSubTab = tab.id === '_pb-sub-contacts' || tab.id === '_pb-sub-history';
