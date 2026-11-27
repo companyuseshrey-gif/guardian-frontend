@@ -471,10 +471,10 @@
   function ensureMsgPag() {
     if (_msgPagBusy) return;
     var bar = document.querySelector('.msg-filter-bar');
-    if (!bar) return;
     var ul = document.querySelector('ul.messages');
-    if (!ul) return;
     var wrap = document.getElementById('_mpag-msgs');
+    if (!bar || !ul) { if (wrap) wrap.style.display = 'none'; return; }
+    if (wrap) wrap.style.display = 'flex';
     if (!wrap || wrap.previousElementSibling !== ul) {
       if (wrap) { _msgPagBusy = true; wrap.parentNode.removeChild(wrap); _msgPagBusy = false; }
       wrap = document.createElement('div');
