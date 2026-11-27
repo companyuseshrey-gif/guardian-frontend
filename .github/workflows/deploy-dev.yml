@@ -1,0 +1,24 @@
+name: Deploy Frontend to WSL (Development)
+
+on:
+  push:
+    branches: [Development]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, guardian-frontend]
+    env:
+      RUNNER_ALLOW_RUNASROOT: "1"
+    steps:
+      - name: Pull latest code
+        run: |
+          cd /home/administrator/guardian-frontend
+          git fetch origin
+          git checkout Development
+          git pull origin Development
+
+      - name: Deploy dist to backend public
+        run: |
+          cp -r /home/administrator/guardian-frontend/dist/* /home/administrator/guardian-backend/public/
+          echo "Frontend deployed at http://172.24.145.131/"
