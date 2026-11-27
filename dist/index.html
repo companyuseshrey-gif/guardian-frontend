@@ -126,7 +126,7 @@
             if (data && !Array.isArray(data) && Array.isArray(data.items)) {
               _mediaPag.totalPages = Math.max(1, data.totalPages || 1);
               _mediaPag.total = data.total || 0;
-              
+              setTimeout(ensureMediaPag, 200);
               return new Response(JSON.stringify(data.items), {
                 status: resp.status, statusText: resp.statusText,
                 headers: { 'Content-Type': 'application/json' }
@@ -407,8 +407,23 @@
 
 
   // ── Media section pagination (backend) ──────────────────────────────────────
+  var _mediaPagBusy = false;
+  var _mediaPagLastKey = '';
 
-  function ensureMediaPag() {}
+  function ensureMediaPag() {
+    if (_mediaPagBusy) return;
+    var wrap = document.getElementById('_mpag-media');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = '_mpag-media';
+      wrap.style.cssText = 'position:fixed;bottom:0;left:0;width:100%;background:#0a0a1a;border-top:1px solid #2a2a4a;padding:8px 16px;z-index:9999;display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;box-sizing:border-box;';
+      _mediaPagBusy = true; document.body.appendChild(wrap); _mediaPagBusy = false;
+    }
+    var key = _mediaPag.page + '|' + _mediaPag.totalPages + '|' + _mediaPag.total;
+    if (key === _mediaPagLastKey && wrap.hasChildNodes()) return;
+    _mediaPagLastKey = key;
+    _mediaPagBusy = true; _renderPag(wrap, _mediaPag, _goMpag); _mediaPagBusy = false;
+  }
 
   // ── Messages section pagination (DOM-based, client-side) ─────────────────────
   var _msgPage = 1;
@@ -485,6 +500,58 @@
     pages.push(total); return pages;
   }
 
+
+  function _renderPag(wrap, state, goFn) {
+    while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+    if (state.totalPages <= 1) { wrap.style.display = 'none'; return; }
+    wrap.style.display = 'flex';
+    var bs = 'background:#1a1a3a;border:1px solid #3a3a6a;color:#a0a0cc;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;min-width:28px;';
+    var as_ = bs + 'background:#3a3a8a;color:#fff;border-color:#6a6aaa;';
+    var prev = document.createElement('button');
+    prev.textContent = '‹';
+    prev.style.cssText = bs;
+    prev.disabled = state.page <= 1;
+    if (state.page <= 1) prev.style.opacity = '0.4';
+    prev.onclick = function() { goFn(state.page - 1); };
+    wrap.appendChild(prev);
+    _pagNums(state.page, state.totalPages).forEach(function(n) {
+      var el = document.createElement('button');
+      if (n === '...') { el.textContent = '…'; el.style.cssText = bs; el.disabled = true; }
+      else {
+        el.textContent = String(n);
+        el.style.cssText = n === state.page ? as_ : bs;
+        (function(pg) { el.onclick = function() { goFn(pg); }; })(n);
+      }
+      wrap.appendChild(el);
+    });
+    var next = document.createElement('button');
+    next.textContent = '›';
+    next.style.cssText = bs;
+    next.disabled = state.page >= state.totalPages;
+    if (state.page >= state.totalPages) next.style.opacity = '0.4';
+    next.onclick = function() { goFn(state.page + 1); };
+    wrap.appendChild(next);
+    var info = document.createElement('span');
+    info.textContent = 'Page ' + state.page + ' of ' + state.totalPages + ' (' + state.total + ')';
+    info.style.cssText = 'color:#6a6a9a;font-size:11px;margin-left:8px;';
+    wrap.appendChild(info);
+  }
+
+  function _goMpag(page) {
+    if (page < 1 || page > _mediaPag.totalPages) return;
+    _mediaPag.page = page;
+    _mediaPagLastKey = '';
+    var did = activeDeviceId;
+    if (!did) return;
+    var params = new URLSearchParams();
+    if (_mediaPag.filters) {
+      _mediaPag.filters.split('&').forEach(function(p) {
+        var kv = p.split('=');
+        if (kv[0]) params.set(kv[0], decodeURIComponent(kv[1] || ''));
+      });
+    }
+    fetch('/api/devices/' + did + '/media?' + params.toString());
+  }
 
   function _goMsgPag(page) {
     if (page < 1 || page > _msgPag2.totalPages) return;
