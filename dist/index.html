@@ -512,7 +512,7 @@
     prev.style.cssText = bs;
     prev.disabled = state.page <= 1;
     if (state.page <= 1) prev.style.opacity = '0.4';
-    prev.onclick = function() { goFn(state.page - 1); };
+    prev.onclick = function(ev) { ev.stopPropagation(); goFn(state.page - 1); };
     wrap.appendChild(prev);
     _pagNums(state.page, state.totalPages).forEach(function(n) {
       var el = document.createElement('button');
@@ -520,7 +520,7 @@
       else {
         el.textContent = String(n);
         el.style.cssText = n === state.page ? as_ : bs;
-        (function(pg) { el.onclick = function() { goFn(pg); }; })(n);
+        (function(pg) { el.onclick = function(ev) { ev.stopPropagation(); goFn(pg); }; })(n);
       }
       wrap.appendChild(el);
     });
@@ -529,7 +529,7 @@
     next.style.cssText = bs;
     next.disabled = state.page >= state.totalPages;
     if (state.page >= state.totalPages) next.style.opacity = '0.4';
-    next.onclick = function() { goFn(state.page + 1); };
+    next.onclick = function(ev) { ev.stopPropagation(); goFn(state.page + 1); };
     wrap.appendChild(next);
     var info = document.createElement('span');
     info.textContent = 'Page ' + state.page + ' of ' + state.totalPages + ' (' + state.total + ')';
@@ -651,9 +651,13 @@
   // Hide messages pagination bar immediately when switching away from Messages tab
   document.addEventListener('click', function(e) {
     var tab = e.target && (e.target.classList.contains('tab') ? e.target : e.target.closest && e.target.closest('.tab'));
-    if (tab && tab.id !== 'wa-tab' && tab.textContent.trim() !== 'Messages') {
-      var wrap = document.getElementById('_mpag-msgs');
-      if (wrap) wrap.style.display = 'none';
+    if (tab && tab.id !== 'wa-tab') {
+      var tabText = tab.textContent.trim();
+      var isMessages = tabText === 'Messages';
+      var isMedia = tabText === 'Media';
+      if (!isMessages) { var msgWrap = document.getElementById('_mpag-msgs'); if (msgWrap) msgWrap.style.display = 'none'; }
+      if (isMessages) { var mediaWrap = document.getElementById('_mpag-media'); if (mediaWrap) mediaWrap.style.display = 'none'; }
+      if (isMedia) { setTimeout(ensureMediaPag, 300); }
     }
   }, true);
 })();
