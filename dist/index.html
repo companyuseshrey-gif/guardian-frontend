@@ -647,6 +647,15 @@
   });
 
   mo.observe(document.documentElement, { childList: true, subtree: true });
+
+  // Hide messages pagination bar immediately when switching away from Messages tab
+  document.addEventListener('click', function(e) {
+    var tab = e.target && (e.target.classList.contains('tab') ? e.target : e.target.closest && e.target.closest('.tab'));
+    if (tab && tab.id !== 'wa-tab' && tab.textContent.trim() !== 'Messages') {
+      var wrap = document.getElementById('_mpag-msgs');
+      if (wrap) wrap.style.display = 'none';
+    }
+  }, true);
 })();
   /* ── Auth + logout intercept (outer wrapper, safe for existing pagination) ── */
   (function(){
