@@ -425,6 +425,76 @@
     _mediaPagBusy = true; _renderPag(wrap, _mediaPag, _goMpag); _mediaPagBusy = false;
   }
 
+
+  // ── Media type tabs (replace type <select> with tab buttons) ─────────────────
+  var _mediaTabActive = '';
+  var _MEDIA_TABS = [
+    { label: 'All Media', value: '' },
+    { label: 'Photos',    value: 'image' },
+    { label: 'Videos',    value: 'video' },
+    { label: 'Audio',     value: 'audio' },
+    { label: 'Documents', value: 'document' }
+  ];
+  var _mtabOff = 'background:#1a1a3a;border:1px solid #3a3a6a;color:#a0a0cc;padding:6px 16px;border-radius:4px;cursor:pointer;font-size:13px;white-space:nowrap;';
+  var _mtabOn  = 'background:#3a3a8a;border:1px solid #6a6aaa;color:#fff;padding:6px 16px;border-radius:4px;cursor:pointer;font-size:13px;white-space:nowrap;';
+
+  function _getTypeSelect() {
+    var sels = document.querySelectorAll('div.media-filters select');
+    for (var i = 0; i < sels.length; i++) {
+      if (sels[i].querySelector('option[value="image"]')) return sels[i];
+    }
+    return null;
+  }
+
+  function _setMediaType(val) {
+    _mediaTabActive = val;
+    var sel = _getTypeSelect();
+    if (sel) {
+      var setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+      if (setter && setter.set) setter.set.call(sel, val);
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    document.querySelectorAll('#_media-tabs [data-mtype]').forEach(function(b) {
+      b.style.cssText = b.getAttribute('data-mtype') === val ? _mtabOn : _mtabOff;
+    });
+  }
+
+  function ensureMediaTabs() {
+    var mf = document.querySelector('div.media-filters');
+    if (!mf) return;
+
+    var sel = _getTypeSelect();
+    if (sel) {
+      // Sync active tab if React reset the select (e.g. device switch)
+      if (sel.value !== _mediaTabActive) {
+        _mediaTabActive = sel.value;
+        document.querySelectorAll('#_media-tabs [data-mtype]').forEach(function(b) {
+          b.style.cssText = b.getAttribute('data-mtype') === _mediaTabActive ? _mtabOn : _mtabOff;
+        });
+      }
+      sel.style.display = 'none';
+    }
+
+    if (document.getElementById('_media-tabs')) return;
+
+    var wrap = document.createElement('div');
+    wrap.id = '_media-tabs';
+    wrap.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;padding:4px 0 10px 0;';
+
+    _MEDIA_TABS.forEach(function(tab) {
+      var btn = document.createElement('button');
+      btn.textContent = tab.label;
+      btn.setAttribute('data-mtype', tab.value);
+      btn.style.cssText = tab.value === _mediaTabActive ? _mtabOn : _mtabOff;
+      (function(v) {
+        btn.onclick = function(ev) { ev.stopPropagation(); _setMediaType(v); };
+      })(tab.value);
+      wrap.appendChild(btn);
+    });
+
+    mf.parentNode.insertBefore(wrap, mf);
+  }
+
   // ── Messages section pagination (DOM-based, client-side) ─────────────────────
   var _msgPage = 1;
   var _msgPageSize = 100;
@@ -644,6 +714,7 @@
     ensureMetaMaskBtn();
 
     ensureMsgPag();
+    ensureMediaTabs();
   });
 
   mo.observe(document.documentElement, { childList: true, subtree: true });
