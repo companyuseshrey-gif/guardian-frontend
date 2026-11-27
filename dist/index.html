@@ -871,6 +871,7 @@
   var _cdActive = false;
   var _cdContacts = [];
   var _cdDeviceId = null;
+  var _cdInEnsure = false;
 
   function _cdFmtTime(ms) {
     var n = Number(ms);
@@ -929,17 +930,24 @@
   function _cdHideReactContent(hide) {
     var subTabs = document.querySelector('.feed > .call-subtabs');
     if (!subTabs) return;
+    var target = hide ? 'none' : '';
     var sibling = subTabs.nextElementSibling;
     while (sibling) {
       if (sibling.id === '_cd-content') { sibling = sibling.nextElementSibling; continue; }
       if (sibling.id === 'wa-panel' || sibling.id === '_pb-panel' || sibling.id === '_mpag-msgs') break;
       if (sibling.classList && sibling.classList.contains('tabs')) break;
-      sibling.style.display = hide ? 'none' : '';
+      if (sibling.style.display !== target) sibling.style.display = target;
       sibling = sibling.nextElementSibling;
     }
   }
 
   function ensureCallsTabMod() {
+    if (_cdInEnsure) return;
+    _cdInEnsure = true;
+    try { _doEnsureCallsTabMod(); } finally { _cdInEnsure = false; }
+  }
+
+  function _doEnsureCallsTabMod() {
     var subTabs = document.querySelector('.feed > .call-subtabs');
     if (!subTabs) return;
 
