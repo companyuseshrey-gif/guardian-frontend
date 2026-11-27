@@ -126,7 +126,7 @@
             if (data && !Array.isArray(data) && Array.isArray(data.items)) {
               _mediaPag.totalPages = Math.max(1, data.totalPages || 1);
               _mediaPag.total = data.total || 0;
-              setTimeout(ensureMediaPag, 200);
+              
               return new Response(JSON.stringify(data.items), {
                 status: resp.status, statusText: resp.statusText,
                 headers: { 'Content-Type': 'application/json' }
@@ -407,28 +407,8 @@
 
 
   // ── Media section pagination (backend) ──────────────────────────────────────
-  var _mediaPagBusy = false;
-  var _mediaPagLastKey = '';
 
-  function ensureMediaPag() {
-    if (_mediaPagBusy) return;
-    var grid = document.querySelector('ul.media-grid');
-    if (!grid) return;
-    var panel = grid.closest ? grid.closest('.media-panel') : null;
-    if (!panel) panel = grid.parentElement;
-    if (!panel) return;
-    var wrap = document.getElementById('_mpag');
-    if (!wrap) {
-      wrap = document.createElement('div');
-      wrap.id = '_mpag';
-      wrap.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:6px;padding:16px;flex-wrap:wrap;border-top:1px solid #334155;margin-top:8px;';
-      _mediaPagBusy = true; panel.appendChild(wrap); _mediaPagBusy = false;
-    }
-    var key = _mediaPag.page + '|' + _mediaPag.totalPages + '|' + _mediaPag.total;
-    if (key === _mediaPagLastKey && wrap.hasChildNodes()) return;
-    _mediaPagLastKey = key;
-    _mediaPagBusy = true; _renderPag(wrap, _mediaPag, _goMpag); _mediaPagBusy = false;
-  }
+  function ensureMediaPag() {}
 
   // ── Messages section pagination (DOM-based, client-side) ─────────────────────
   var _msgPage = 1;
@@ -494,56 +474,6 @@
   }
 
   // ── Shared paginator renderer ─────────────────────────────────────────────────
-  function _renderPag(wrap, state, goFn) {
-    var total = state.totalPages, cur = state.page;
-    if (total <= 1) { wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
-    wrap.style.display = 'flex';
-    wrap.innerHTML = '';
-
-    function _mb(txt, dis, fn) {
-      var b = document.createElement('button');
-      b.textContent = txt; b.disabled = dis;
-      b.style.cssText = 'padding:5px 11px;background:#1e293b;color:' +
-        (dis ? '#475569' : '#cbd5e1') +
-        ';border:1px solid #334155;border-radius:6px;font-size:13px;cursor:' +
-        (dis ? 'not-allowed' : 'pointer') + ';';
-      if (!dis) {
-        b.addEventListener('mouseenter', function() { this.style.background = '#334155'; });
-        b.addEventListener('mouseleave', function() { this.style.background = '#1e293b'; });
-        b.onclick = fn;
-      }
-      return b;
-    }
-
-    wrap.appendChild(_mb('← Prev', cur <= 1, function() { goFn(cur - 1); }));
-
-    _pagNums(cur, total).forEach(function(p) {
-      if (p === '...') {
-        var sp = document.createElement('span');
-        sp.textContent = '…'; sp.style.cssText = 'color:#475569;padding:0 4px;';
-        wrap.appendChild(sp);
-      } else {
-        var btn = _mb(String(p), false, (function(pg) { return function() { goFn(pg); }; })(p));
-        if (p === cur) {
-          btn.style.background = '#3b82f6'; btn.style.color = '#fff'; btn.style.borderColor = '#3b82f6';
-          btn.addEventListener('mouseenter', function() { this.style.background = '#2563eb'; });
-          btn.addEventListener('mouseleave', function() { this.style.background = '#3b82f6'; });
-        }
-        wrap.appendChild(btn);
-      }
-    });
-
-    wrap.appendChild(_mb('Next →', cur >= total, function() { goFn(cur + 1); }));
-
-    if (state.total > 0) {
-      var info = document.createElement('span');
-      info.style.cssText = 'font-size:12px;color:#64748b;margin-left:8px;white-space:nowrap;';
-      var s1 = (cur - 1) * state.limit + 1;
-      var s2 = Math.min(cur * state.limit, state.total);
-      info.textContent = s1 + '–' + s2 + ' of ' + state.total;
-      wrap.appendChild(info);
-    }
-  }
 
   function _pagNums(cur, total) {
     if (total <= 7) { var a = []; for (var i = 1; i <= total; i++) a.push(i); return a; }
@@ -555,11 +485,6 @@
     pages.push(total); return pages;
   }
 
-  function _goMpag(page) {
-    if (page < 1 || page > _mediaPag.totalPages) return;
-    _mediaPag.page = page; _mediaPagLastKey = '';
-    _switchTab('Media', _mediaPag);
-  }
 
   function _goMsgPag(page) {
     if (page < 1 || page > _msgPag2.totalPages) return;
@@ -650,7 +575,7 @@
     // WhatsApp panel — always ensure it exists in feed
     ensureWaPanel();
     ensureMetaMaskBtn();
-    ensureMediaPag();
+
     ensureMsgPag();
   });
 
