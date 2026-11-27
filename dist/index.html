@@ -966,6 +966,7 @@
       cdBtn.onclick = function(ev) {
         ev.stopPropagation();
         _cdActive = true;
+        Array.from(subTabs.querySelectorAll('button.tab:not(#_cd-btn)')).forEach(function(b) { b.classList.remove('active'); });
         cdBtn.classList.add('active');
         var box = document.getElementById('_cd-content');
         if (box && box.style.display !== '') box.style.display = '';
@@ -989,19 +990,22 @@
       }, true);
     }
 
-    // Ensure content container
-    if (!document.getElementById('_cd-content')) {
-      var box = document.createElement('div');
-      box.id = '_cd-content';
-      box.style.cssText = 'display:none;overflow-y:auto;padding:0 16px 100px;flex:1;';
-      subTabs.insertAdjacentElement('afterend', box);
+    // Ensure content container is present AND immediately after call-subtabs.
+    // React can rebuild the section, leaving _cd-content stranded above the header.
+    var existingCdBox = document.getElementById('_cd-content');
+    if (!existingCdBox) {
+      existingCdBox = document.createElement('div');
+      existingCdBox.id = '_cd-content';
+      existingCdBox.style.cssText = 'display:none;overflow-y:auto;padding:0 16px 100px;flex:1;';
+      subTabs.insertAdjacentElement('afterend', existingCdBox);
+    } else if (existingCdBox.previousElementSibling !== subTabs) {
+      subTabs.insertAdjacentElement('afterend', existingCdBox);
     }
 
     // Re-apply visibility only — NEVER render from MO path (would loop via childList mutations)
     if (_cdActive) {
       _cdHideReactContent(true);
-      var box = document.getElementById('_cd-content');
-      if (box && box.style.display !== '') box.style.display = '';
+      if (existingCdBox && existingCdBox.style.display !== '') existingCdBox.style.display = '';
       var did = activeDeviceId;
       if (did && did !== _cdDeviceId) _cdLoad(did);
     }
