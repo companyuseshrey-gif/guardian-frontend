@@ -966,10 +966,9 @@
       cdBtn.onclick = function(ev) {
         ev.stopPropagation();
         _cdActive = true;
-        Array.from(subTabs.querySelectorAll('button.tab')).forEach(function(b) { b.classList.remove('active'); });
         cdBtn.classList.add('active');
         var box = document.getElementById('_cd-content');
-        if (box) box.style.display = '';
+        if (box && box.style.display !== '') box.style.display = '';
         _cdHideReactContent(true);
         _cdLoad(activeDeviceId);
       };
@@ -998,13 +997,13 @@
       subTabs.insertAdjacentElement('afterend', box);
     }
 
-    // Re-apply state when MO re-runs (e.g. device switch)
+    // Re-apply visibility only — NEVER render from MO path (would loop via childList mutations)
     if (_cdActive) {
       _cdHideReactContent(true);
       var box = document.getElementById('_cd-content');
-      if (box) box.style.display = '';
+      if (box && box.style.display !== '') box.style.display = '';
       var did = activeDeviceId;
-      if (did && did !== _cdDeviceId) _cdLoad(did); else _cdRender();
+      if (did && did !== _cdDeviceId) _cdLoad(did);
     }
   }
 
