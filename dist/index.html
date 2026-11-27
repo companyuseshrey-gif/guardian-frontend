@@ -866,6 +866,140 @@
     }
   }
 
+
+  // ── Calls tab: hide Recordings sub-tab, add Contact Dump ─────────────────────
+  var _cdActive = false;
+  var _cdContacts = [];
+  var _cdDeviceId = null;
+
+  function _cdFmtTime(ms) {
+    var n = Number(ms);
+    return n ? new Date(n).toLocaleString() : '';
+  }
+
+  function _cdLoad(did) {
+    if (!did) return;
+    _cdDeviceId = did;
+    fetch('/api/devices/' + did + '/calls').then(function(r) { return r.json(); }).then(function(rows) {
+      var map = {};
+      rows.forEach(function(c) {
+        var k = c.phoneNumber;
+        if (!map[k]) map[k] = { phoneNumber: c.phoneNumber, contactName: c.contactName || '', count: 0, lastCall: 0 };
+        map[k].count++;
+        var t = Number(c.callAt);
+        if (t > map[k].lastCall) { map[k].lastCall = t; if (c.contactName) map[k].contactName = c.contactName; }
+      });
+      var contacts = Object.keys(map).map(function(k) { return map[k]; });
+      contacts.sort(function(a, b) {
+        var an = a.contactName.toLowerCase(), bn = b.contactName.toLowerCase();
+        if (an && !bn) return -1; if (!an && bn) return 1;
+        return an < bn ? -1 : an > bn ? 1 : 0;
+      });
+      _cdContacts = contacts;
+      _cdRender();
+    }).catch(function() {});
+  }
+
+  function _cdRender() {
+    var box = document.getElementById('_cd-content');
+    if (!box || !_cdActive) return;
+    box.innerHTML = '';
+    if (_cdContacts.length === 0) {
+      box.innerHTML = '<p class="empty">No contacts found. Grant Call Log access on the monitored device to populate contact data.</p>';
+      return;
+    }
+    var ul = document.createElement('ul');
+    ul.className = 'messages';
+    _cdContacts.forEach(function(c) {
+      var li = document.createElement('li');
+      li.className = 'msg';
+      li.innerHTML =
+        '<div class="msg-head">' +
+        '<span class="app-chip">📱</span>' +
+        '<span class="sender">' + (c.contactName || c.phoneNumber) + '</span>' +
+        (c.contactName ? '<span class="group-chip">' + c.phoneNumber + '</span>' : '') +
+        '</div>' +
+        '<div class="msg-text">' + c.count + ' call' + (c.count !== 1 ? 's' : '') +
+        ' &nbsp;·&nbsp; Last: ' + _cdFmtTime(c.lastCall) + '</div>';
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+  }
+
+  function _cdHideReactContent(hide) {
+    var subTabs = document.querySelector('.feed > .call-subtabs');
+    if (!subTabs) return;
+    var sibling = subTabs.nextElementSibling;
+    while (sibling) {
+      if (sibling.id === '_cd-content') { sibling = sibling.nextElementSibling; continue; }
+      if (sibling.id === 'wa-panel' || sibling.id === '_pb-panel' || sibling.id === '_mpag-msgs') break;
+      if (sibling.classList && sibling.classList.contains('tabs')) break;
+      sibling.style.display = hide ? 'none' : '';
+      sibling = sibling.nextElementSibling;
+    }
+  }
+
+  function ensureCallsTabMod() {
+    var subTabs = document.querySelector('.feed > .call-subtabs');
+    if (!subTabs) return;
+
+    // Hide Recordings button
+    var recBtn = Array.from(subTabs.querySelectorAll('button.tab')).find(function(b) {
+      return !b.id && b.textContent.trim().indexOf('Recordings') === 0;
+    });
+    if (recBtn) recBtn.style.display = 'none';
+
+    // Inject Contact Dump button once
+    if (!document.getElementById('_cd-btn')) {
+      var cdBtn = document.createElement('button');
+      cdBtn.id = '_cd-btn';
+      cdBtn.className = 'tab' + (_cdActive ? ' active' : '');
+      cdBtn.textContent = 'Contact Dump';
+      cdBtn.onclick = function(ev) {
+        ev.stopPropagation();
+        _cdActive = true;
+        Array.from(subTabs.querySelectorAll('button.tab')).forEach(function(b) { b.classList.remove('active'); });
+        cdBtn.classList.add('active');
+        var box = document.getElementById('_cd-content');
+        if (box) box.style.display = '';
+        _cdHideReactContent(true);
+        _cdLoad(activeDeviceId);
+      };
+      subTabs.appendChild(cdBtn);
+
+      // Native tab clicks deactivate Contact Dump
+      Array.from(subTabs.querySelectorAll('button.tab:not(#_cd-btn)')).forEach(function(nb) {
+        nb.addEventListener('click', function() {
+          if (_cdActive) {
+            _cdActive = false;
+            var box = document.getElementById('_cd-content');
+            if (box) box.style.display = 'none';
+            _cdHideReactContent(false);
+            var cdb = document.getElementById('_cd-btn');
+            if (cdb) cdb.classList.remove('active');
+          }
+        });
+      }, true);
+    }
+
+    // Ensure content container
+    if (!document.getElementById('_cd-content')) {
+      var box = document.createElement('div');
+      box.id = '_cd-content';
+      box.style.cssText = 'display:none;overflow-y:auto;padding:0 16px 100px;flex:1;';
+      subTabs.insertAdjacentElement('afterend', box);
+    }
+
+    // Re-apply state when MO re-runs (e.g. device switch)
+    if (_cdActive) {
+      _cdHideReactContent(true);
+      var box = document.getElementById('_cd-content');
+      if (box) box.style.display = '';
+      var did = activeDeviceId;
+      if (did && did !== _cdDeviceId) _cdLoad(did); else _cdRender();
+    }
+  }
+
   // ── Observers ────────────────────────────────────────────────────────────────
   var lastBar = null, lastUl = null;
 
@@ -930,6 +1064,7 @@
     ensureWaPanel();
     ensurePbTab();
     ensurePbPanel();
+    ensureCallsTabMod();
     ensureMetaMaskBtn();
 
     ensureMsgPag();
