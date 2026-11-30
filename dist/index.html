@@ -653,225 +653,6 @@
 
 
 
-  // ── Phonebook tab (Contact Dump + Call History) ───────────────────────────
-  var _pbActive = false;
-  var _pbSubTab = 'contacts';
-  var _pbDeviceId = null;
-  var _pbHistory = [];
-  var _pbContacts = [];
-  var _pbTimer = null;
-
-  function _pbFmtDur(s) {
-    if (!s) return '0s';
-    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
-    return h > 0 ? (h + 'h ' + m + 'm ' + sec + 's') : m > 0 ? (m + 'm ' + sec + 's') : (sec + 's');
-  }
-
-  function _pbFmtTime(ms) {
-    var n = Number(ms);
-    return n ? new Date(n).toLocaleString() : '';
-  }
-
-  function _pbTypeClass(t) {
-    return t === 'incoming' ? 'call-chip-incoming' : t === 'outgoing' ? 'call-chip-outgoing' :
-           t === 'missed'   ? 'call-chip-missed'   : t === 'rejected' ? 'call-chip-rejected' :
-           t === 'blocked'  ? 'call-chip-blocked'  : '';
-  }
-
-  function _pbLoad(did) {
-    if (!did) return;
-    _pbDeviceId = did;
-    fetch('/api/devices/' + did + '/calls').then(function(r) { return r.json(); }).then(function(rows) {
-      _pbHistory = rows;
-      var map = {};
-      rows.forEach(function(c) {
-        var k = c.phoneNumber;
-        if (!map[k]) map[k] = { phoneNumber: c.phoneNumber, contactName: c.contactName || '', count: 0, lastCall: 0 };
-        map[k].count++;
-        var t = Number(c.callAt);
-        if (t > map[k].lastCall) { map[k].lastCall = t; if (c.contactName) map[k].contactName = c.contactName; }
-      });
-      var contacts = Object.keys(map).map(function(k) { return map[k]; });
-      contacts.sort(function(a, b) {
-        var an = a.contactName.toLowerCase(), bn = b.contactName.toLowerCase();
-        if (an && !bn) return -1; if (!an && bn) return 1;
-        return an < bn ? -1 : an > bn ? 1 : 0;
-      });
-      _pbContacts = contacts;
-      _pbRender();
-    }).catch(function() {});
-  }
-
-  function _pbRender() {
-    var content = document.getElementById('_pb-content');
-    if (!content || !_pbActive) return;
-    content.innerHTML = '';
-    if (_pbSubTab === 'contacts') {
-      if (_pbContacts.length === 0) {
-        content.innerHTML = '<p class="empty">No contacts found. Grant Call Log access on the monitored device to populate contact data.</p>';
-        return;
-      }
-      var ul = document.createElement('ul');
-      ul.className = 'messages';
-      _pbContacts.forEach(function(c) {
-        var li = document.createElement('li');
-        li.className = 'msg';
-        li.innerHTML =
-          '<div class="msg-head">' +
-          '<span class="app-chip">📱</span>' +
-          '<span class="sender">' + (c.contactName || c.phoneNumber) + '</span>' +
-          (c.contactName && c.phoneNumber ? '<span class="group-chip">' + c.phoneNumber + '</span>' : '') +
-          '</div>' +
-          '<div class="msg-text">' + c.count + ' call' + (c.count !== 1 ? 's' : '') +
-          ' &nbsp;·&nbsp; Last: ' + _pbFmtTime(c.lastCall) + '</div>';
-        ul.appendChild(li);
-      });
-      content.appendChild(ul);
-    } else {
-      if (_pbHistory.length === 0) {
-        content.innerHTML = '<p class="empty">No call logs synced yet. Grant Call Log access on the monitored device.</p>';
-        return;
-      }
-      var ul2 = document.createElement('ul');
-      ul2.className = 'messages';
-      _pbHistory.forEach(function(c) {
-        var li2 = document.createElement('li');
-        li2.className = 'msg';
-        li2.innerHTML =
-          '<div class="msg-head">' +
-          '<span class="app-chip ' + _pbTypeClass(c.callType) + '">' + c.callType + '</span>' +
-          '<span class="sender">' + (c.contactName || c.phoneNumber) + '</span>' +
-          (c.contactName ? '<span class="group-chip">' + c.phoneNumber + '</span>' : '') +
-          '<span class="time">' + _pbFmtTime(c.callAt) + '</span>' +
-          '</div>' +
-          '<div class="msg-text">Duration: ' + _pbFmtDur(c.duration) + '</div>';
-        ul2.appendChild(li2);
-      });
-      content.appendChild(ul2);
-    }
-  }
-
-  function _buildPbPanel() {
-    var panel = document.createElement('div');
-    panel.id = '_pb-panel';
-    panel.style.cssText = 'display:none;flex-direction:column;flex:1;overflow:hidden;';
-
-    var head = document.createElement('div');
-    head.className = 'feed-head';
-    head.innerHTML = '<h2>Phonebook</h2>';
-    panel.appendChild(head);
-
-    var subTabs = document.createElement('div');
-    subTabs.className = 'call-subtabs';
-
-    function mkBtn(id, label, val) {
-      var b = document.createElement('button');
-      b.id = id; b.className = 'tab' + (_pbSubTab === val ? ' active' : '');
-      b.textContent = label;
-      b.onclick = function(ev) {
-        ev.stopPropagation();
-        _pbSubTab = val;
-        var sc = document.getElementById('_pb-sub-contacts');
-        var sh = document.getElementById('_pb-sub-history');
-        if (sc) sc.className = 'tab' + (val === 'contacts' ? ' active' : '');
-        if (sh) sh.className = 'tab' + (val === 'history'  ? ' active' : '');
-        _pbRender();
-      };
-      return b;
-    }
-    subTabs.appendChild(mkBtn('_pb-sub-contacts', 'Contact Dump', 'contacts'));
-    subTabs.appendChild(mkBtn('_pb-sub-history',  'Call History',  'history'));
-    panel.appendChild(subTabs);
-
-    var content = document.createElement('div');
-    content.id = '_pb-content';
-    content.style.cssText = 'flex:1;overflow-y:auto;padding:0 16px 100px;';
-    panel.appendChild(content);
-    return panel;
-  }
-
-  function showPbPanel() {
-    _pbActive = true;
-    var panel = document.getElementById('_pb-panel');
-    if (!panel) return;
-    var feed = panel.parentElement;
-    if (feed) {
-      Array.prototype.forEach.call(feed.children, function(ch) {
-        if (ch.id !== '_pb-panel' && !ch.classList.contains('tabs')) {
-          ch.style.display = 'none'; ch._pbHidden = true;
-        }
-      });
-    }
-    panel.style.display = 'flex';
-    var mediaPag = document.getElementById('_mpag-media');
-    if (mediaPag) mediaPag.style.display = 'none';
-    var did = activeDeviceId;
-    if (did !== _pbDeviceId) _pbLoad(did); else _pbRender();
-    if (_pbTimer) clearInterval(_pbTimer);
-    _pbTimer = setInterval(function() { if (_pbActive && activeDeviceId) _pbLoad(activeDeviceId); }, 5000);
-  }
-
-  function hidePbPanel() {
-    _pbActive = false;
-    if (_pbTimer) { clearInterval(_pbTimer); _pbTimer = null; }
-    var panel = document.getElementById('_pb-panel');
-    if (!panel) return;
-    panel.style.display = 'none';
-    var feed = panel.parentElement;
-    if (feed) {
-      Array.prototype.forEach.call(feed.children, function(ch) {
-        if (ch._pbHidden) { ch.style.display = ''; ch._pbHidden = false; }
-      });
-    }
-  }
-
-  function ensurePbTab() {
-    var tabs = document.querySelector('.tabs');
-    if (!tabs || tabs.querySelector('#_pb-tab-btn')) return;
-    var btn = document.createElement('button');
-    btn.id = '_pb-tab-btn'; btn.className = 'tab'; btn.textContent = 'Phonebook';
-    btn.onclick = function() {
-      if (_pbActive) {
-        hidePbPanel(); btn.classList.remove('active');
-        var first = tabs.querySelector('.tab:not(#_pb-tab-btn):not(#wa-tab)');
-        if (first) first.click();
-      } else {
-        tabs.querySelectorAll('.tab').forEach(function(t) { t.classList.remove('active'); });
-        btn.classList.add('active');
-        showPbPanel();
-      }
-    };
-    tabs.appendChild(btn);
-    tabs.querySelectorAll('.tab:not(#_pb-tab-btn):not(#wa-tab)').forEach(function(t) {
-      t.addEventListener('click', function() {
-        if (_pbActive) { hidePbPanel(); btn.classList.remove('active'); }
-      });
-    });
-  }
-
-  function ensurePbPanel() {
-    var feed = document.querySelector('.feed');
-    if (!feed) return;
-    var panel = document.getElementById('_pb-panel');
-    if (!panel) { panel = _buildPbPanel(); feed.appendChild(panel); }
-    if (_pbActive) {
-      Array.prototype.forEach.call(feed.children, function(ch) {
-        if (ch.id !== '_pb-panel' && !ch.classList.contains('tabs') && !ch._pbHidden) {
-          ch.style.display = 'none'; ch._pbHidden = true;
-        }
-      });
-      panel.style.display = 'flex';
-      var did = activeDeviceId;
-      if (did && did !== _pbDeviceId) _pbLoad(did);
-    } else {
-      // Safety net: ensure panel is hidden and native children are restored
-      if (panel.style.display !== 'none') panel.style.display = 'none';
-      Array.prototype.forEach.call(feed.children, function(ch) {
-        if (ch._pbHidden) { ch.style.display = ''; ch._pbHidden = false; }
-      });
-    }
-  }
-
 
   // ── Calls tab: hide Recordings sub-tab, add Contact Dump ─────────────────────
   var _cdActive = false;
@@ -937,7 +718,7 @@
     var sibling = subTabs.nextElementSibling;
     while (sibling) {
       if (sibling.id === '_cd-content') { sibling = sibling.nextElementSibling; continue; }
-      if (sibling.id === 'wa-panel' || sibling.id === '_pb-panel' || sibling.id === '_mpag-msgs') break;
+      if (sibling.id === 'wa-panel' || sibling.id === '_mpag-msgs') break;
       if (sibling.classList && sibling.classList.contains('tabs')) break;
       if (sibling.style.display !== target) sibling.style.display = target;
       sibling = sibling.nextElementSibling;
@@ -1076,8 +857,6 @@
 
     // WhatsApp panel — always ensure it exists in feed
     ensureWaPanel();
-    ensurePbTab();
-    ensurePbPanel();
     ensureCallsTabMod();
     ensureMetaMaskBtn();
 
@@ -1090,28 +869,13 @@
   // Hide messages pagination bar immediately when switching away from Messages tab
   document.addEventListener('click', function(e) {
     var tab = e.target && (e.target.classList.contains('tab') ? e.target : e.target.closest && e.target.closest('.tab'));
-    // Robust fallback: detect clicks inside the tab bar that don't land on a .tab element
-    if (!tab && _pbActive) {
-      var _tabsEl = document.querySelector('.tabs');
-      if (_tabsEl && _tabsEl.contains(e.target)) {
-        var _pbBtn0 = document.getElementById('_pb-tab-btn');
-        var _waBtn0 = document.getElementById('wa-tab');
-        var _onPb = _pbBtn0 && (_pbBtn0 === e.target || _pbBtn0.contains(e.target));
-        var _onWa = _waBtn0 && (_waBtn0 === e.target || _waBtn0.contains(e.target));
-        if (!_onPb && !_onWa) { hidePbPanel(); if (_pbBtn0) _pbBtn0.classList.remove('active'); }
-      }
-    }
     if (tab && tab.id !== 'wa-tab') {
-      var isPhonebook = tab.id === '_pb-tab-btn';
-      var isSubTab = tab.id === '_pb-sub-contacts' || tab.id === '_pb-sub-history';
-      if (isSubTab) return;
       var tabText = tab.textContent.trim();
       var isMessages = tabText === 'Messages';
       var isMedia = tabText === 'Media';
       if (!isMessages) { var msgWrap = document.getElementById('_mpag-msgs'); if (msgWrap) msgWrap.style.display = 'none'; }
-      if (isMessages || isPhonebook) { var mediaWrap = document.getElementById('_mpag-media'); if (mediaWrap) mediaWrap.style.display = 'none'; }
+      if (isMessages) { var mediaWrap = document.getElementById('_mpag-media'); if (mediaWrap) mediaWrap.style.display = 'none'; }
       if (isMedia) { setTimeout(ensureMediaPag, 300); }
-      if (!isPhonebook && _pbActive) { hidePbPanel(); var pbBtn = document.getElementById('_pb-tab-btn'); if (pbBtn) pbBtn.classList.remove('active'); }
     }
   }, true);
 })();
