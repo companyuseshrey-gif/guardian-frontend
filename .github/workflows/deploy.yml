@@ -7,24 +7,14 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, guardian-frontend]
+    env:
+      RUNNER_ALLOW_RUNASROOT: "1"
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Install sshpass
-        run: sudo apt-get install -y sshpass
-
-      - name: Add server to known hosts
+      - name: Pull latest frontend
         run: |
-          mkdir -p ~/.ssh
-          ssh-keyscan -p ${{ secrets.PROD_PORT }} ${{ secrets.PROD_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
-
-      - name: Deploy frontend to server
-        run: |
-          sshpass -p "${{ secrets.PROD_PASSWORD }}" \
-            rsync -az \
-            -e "ssh -p ${{ secrets.PROD_PORT }}" \
-            dist/ \
-            ${{ secrets.PROD_USER }}@${{ secrets.PROD_HOST }}:/opt/guardian/public/
-          echo "Frontend deploy complete"
+          cd /home/administrator/guardian-frontend
+          git fetch origin
+          git checkout main
+          git pull origin main
+          echo "Frontend deployed successfully"
