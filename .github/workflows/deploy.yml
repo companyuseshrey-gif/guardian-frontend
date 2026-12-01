@@ -7,19 +7,24 @@ on:
 
 jobs:
   deploy:
-    runs-on: [self-hosted, guardian-frontend]
-    env:
-      RUNNER_ALLOW_RUNASROOT: "1"
+    runs-on: ubuntu-latest
     steps:
-      - name: Pull latest frontend
-        run: |
-          cd /home/administrator/guardian-frontend
-          git fetch origin
-          git checkout main
-          git pull origin main
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      - name: Deploy to backend public
+      - name: Install sshpass
+        run: sudo apt-get install -y sshpass
+
+      - name: Add server to known hosts
         run: |
-          mkdir -p /home/administrator/guardian-backend/public
-          cp -r /home/administrator/guardian-frontend/dist/* /home/administrator/guardian-backend/public/
-          echo "Frontend deployed to backend public"
+          mkdir -p ~/.ssh
+          ssh-keyscan -p ${{ secrets.PROD_PORT }} ${{ secrets.PROD_HOST }} >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Deploy frontend to server
+        run: |
+          sshpass -p "${{ secrets.PROD_PASSWORD }}" \
+            rsync -az \
+            -e "ssh -p ${{ secrets.PROD_PORT }}" \
+            dist/ \
+            ${{ secrets.PROD_USER }}@${{ secrets.PROD_HOST }}:/opt/guardian/public/
+          echo "Frontend deploy complete"
