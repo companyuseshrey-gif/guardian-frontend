@@ -17,4 +17,9 @@ jobs:
           git fetch origin
           git checkout main
           git pull origin main
-          echo "Frontend deployed successfully"
+
+      - name: Deploy to backend public
+        run: |
+          mkdir -p /home/administrator/guardian-backend/public
+          cp -r /home/administrator/guardian-frontend/dist/* /home/administrator/guardian-backend/public/
+          echo "Frontend deployed to backend public"
